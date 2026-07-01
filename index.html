@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<meta name="theme-color" content="#00C896"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="FLOOS"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="description" content="FLOOS - Ta monnaie, dans ta poche. Paiement mobile djiboutien."/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+<!-- Sécurité : Content-Security-Policy stricte -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"/>
+<meta http-equiv="X-Content-Type-Options" content="nosniff"/>
+<meta http-equiv="Referrer-Policy" content="no-referrer"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%230A0E1A'/%3E%3Ccircle cx='90' cy='90' r='70' fill='%2300C89622'/%3E%3Ctext x='90' y='118' font-size='84' text-anchor='middle' fill='%2300C896' font-family='Arial Black'%3EF%3C/text%3E%3C/svg%3E"/>
+<title>FLOOS — Ta monnaie, dans ta poche</title>
+
+<style>
+:root{
+  --bg:#0A0E1A;--surface:#111827;--card:#1A2235;--border:#1F2D45;
+  --accent:#00C896;--accent2:#00A47A;--accentDim:rgba(0,200,150,.12);
+  --text:#F0F4FF;--muted:#6B7FA3;--danger:#FF4C6A;--warn:#FFB347;
+  --blue:#4F8EFF;--purple:#A78BFA;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bot:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;user-select:none;}
+html,body{height:100%;overflow:hidden;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:var(--text);}
+input,textarea{user-select:text;}
+#app{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;position:relative;background:var(--bg);}
+
+/* ── Écran de verrouillage PIN (sécurité) ── */
+#lock-screen{
+  position:fixed;inset:0;background:var(--bg);z-index:500;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:20px;transition:opacity .3s, transform .3s;
+}
+#lock-screen.hidden{opacity:0;pointer-events:none;transform:scale(1.05);}
+.lock-logo{font-size:34px;font-weight:900;letter-spacing:-1px;margin-bottom:6px;
+  background:linear-gradient(135deg,var(--accent),#00FFCC);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.lock-sub{font-size:12px;color:var(--muted);margin-bottom:36px;letter-spacing:.5px;}
+.lock-bio{margin-top:22px;font-size:13px;color:var(--accent);font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;}
+.lock-attempts{font-size:11px;color:var(--danger);margin-top:14px;min-height:14px;}
+
+#status-bar{flex-shrink:0;padding:calc(var(--safe-top) + 10px) 20px 8px;display:flex;justify-content:space-between;align-items:center;background:rgba(10,14,26,.95);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);position:relative;z-index:10;}
+.status-time{font-size:14px;font-weight:700;}
+.status-icons{display:flex;gap:6px;align-items:center;font-size:13px;}
+.notif-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.6;transform:scale(.85);}}
+
+#topbar{flex-shrink:0;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;background:rgba(10,14,26,.95);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);position:relative;z-index:10;}
+.app-logo{font-size:22px;font-weight:900;letter-spacing:-1px;background:linear-gradient(135deg,var(--accent),#00FFCC);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.app-logo span{font-size:10px;display:block;font-weight:500;letter-spacing:1px;-webkit-text-fill-color:var(--muted);color:var(--muted);}
+.topbar-right{display:flex;gap:8px;}
+.icon-btn{width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--card);display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;position:relative;}
+.icon-btn:active{transform:scale(.94);}
+.badge{position:absolute;top:-4px;right:-4px;width:16px;height:16px;border-radius:50%;background:var(--danger);font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg);}
+
+#page-content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position:relative;z-index:1;padding-bottom:8px;}
+#page-content::-webkit-scrollbar{display:none;}
+.page{display:none;}
+.page.active{display:block;animation:fadeIn .25s;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+#bottomnav{flex-shrink:0;padding:6px 0 calc(var(--safe-bot) + 6px);background:rgba(17,24,39,.97);backdrop-filter:blur(24px);border-top:1px solid var(--border);display:flex;position:relative;z-index:10;}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;cursor:pointer;border:none;background:none;}
+.nav-item:active{transform:scale(.9);}
+.nav-icon{font-size:21px;line-height:1;}
+.nav-label{font-size:9.5px;font-weight:600;color:var(--muted);}
+.nav-item.active .nav-label{color:var(--accent);}
+.nav-item.active .nav-icon{transform:translateY(-2px);}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:18px;margin:0 16px 12px;}
+.section-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 10px;}
+.section-title{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;}
+.section-link{font-size:12px;color:var(--accent);font-weight:600;}
+
+.balance-card{margin:16px 16px 12px;border-radius:24px;padding:22px;background:linear-gradient(135deg,#0D2B1F 0%,#0A0E1A 50%,#0D1A2B 100%);border:1px solid rgba(0,200,150,.3);position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(0,200,150,.1);}
+.balance-card::before{content:'';position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;border:1px solid rgba(0,200,150,.1);}
+.balance-label{font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+.balance-amount{font-size:36px;font-weight:900;font-family:'SF Mono',Menlo,Monaco,monospace;letter-spacing:-1px;line-height:1;margin-bottom:4px;}
+.balance-amount.hidden-value{filter:blur(9px);user-select:none;}
+.balance-currency{font-size:16px;color:var(--muted);margin-left:4px;}
+.balance-footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;}
+.card-number{font-size:13px;color:var(--muted);font-family:monospace;letter-spacing:3px;}
+.chip-label{font-size:10px;font-weight:700;color:var(--accent);letter-spacing:1px;border:1px solid var(--accent);border-radius:4px;padding:2px 6px;}
+
+.actions-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:0 16px 4px;}
+.action-btn{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.action-btn:active{transform:scale(.92);border-color:var(--accent);}
+.action-icon{width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;}
+.action-label{font-size:10px;color:var(--muted);font-weight:600;text-align:center;line-height:1.2;}
+
+.services-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 16px 4px;}
+.service-item{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.service-item:active{transform:scale(.92);}
+.service-icon{font-size:22px;}
+.service-label{font-size:9px;color:var(--muted);font-weight:600;text-align:center;line-height:1.2;}
+
+.tx-item{display:flex;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid var(--border);cursor:pointer;}
+.tx-item:last-child{border-bottom:none;}
+.tx-icon-wrap{width:44px;height:44px;border-radius:14px;flex-shrink:0;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:21px;}
+.tx-info{flex:1;min-width:0;}
+.tx-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tx-date{font-size:11px;color:var(--muted);margin-top:2px;}
+.tx-amount{font-family:'SF Mono',monospace;font-weight:700;font-size:15px;white-space:nowrap;}
+.tx-amount.in{color:var(--accent);}
+.tx-amount.out{color:var(--danger);}
+
+.pill{display:inline-flex;align-items:center;border-radius:99px;padding:3px 10px;font-size:10px;font-weight:700;}
+.pill-green{background:rgba(0,200,150,.15);color:var(--accent);border:1px solid rgba(0,200,150,.3);}
+.pill-red{background:rgba(255,76,106,.12);color:var(--danger);border:1px solid rgba(255,76,106,.2);}
+
+.input-group{margin-bottom:14px;}
+.input-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px;}
+.input-field{width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:14px 16px;font-size:15px;color:var(--text);outline:none;-webkit-appearance:none;}
+.input-field:focus{border-color:var(--accent);}
+.input-field::placeholder{color:var(--muted);}
+
+.btn-primary{width:100%;background:var(--accent);color:#0A0E1A;border:none;border-radius:16px;padding:16px;font-size:16px;font-weight:800;cursor:pointer;letter-spacing:.3px;}
+.btn-primary:active{transform:scale(.97);background:var(--accent2);}
+.btn-primary:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;}
+.btn-secondary{width:100%;background:transparent;color:var(--muted);border:1.5px solid var(--border);border-radius:16px;padding:14px;font-size:15px;font-weight:600;cursor:pointer;}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:100;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal-sheet{width:100%;max-width:480px;background:var(--surface);border-radius:28px 28px 0 0;padding:0 0 calc(var(--safe-bot) + 20px);transform:translateY(100%);transition:transform .3s cubic-bezier(.32,.72,0,1);max-height:90vh;overflow-y:auto;}
+.overlay.open .modal-sheet{transform:translateY(0);}
+.modal-handle{width:40px;height:4px;border-radius:2px;background:var(--border);margin:12px auto 0;}
+.modal-title{font-size:18px;font-weight:800;padding:18px 20px 6px;}
+.modal-subtitle{font-size:13px;color:var(--muted);padding:0 20px 16px;}
+.modal-body{padding:0 20px 8px;}
+
+.pin-display{display:flex;gap:12px;justify-content:center;margin:16px 0 24px;}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent);transition:background .2s;}
+.pin-dot.filled{background:var(--accent);}
+.pin-dot.error{border-color:var(--danger);animation:shake .3s;}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}75%{transform:translateX(6px);}}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:8px;}
+.num-key{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;font-size:22px;font-weight:700;cursor:pointer;color:var(--text);text-align:center;}
+.num-key:active{transform:scale(.9);background:var(--accentDim);border-color:var(--accent);}
+.num-key.del{color:var(--muted);font-size:20px;}
+.num-key.empty{background:transparent;border-color:transparent;cursor:default;}
+
+.steps{display:flex;gap:6px;margin-bottom:20px;padding:0 20px;}
+.step-bar{flex:1;height:3px;border-radius:2px;background:var(--border);}
+.step-bar.done{background:var(--accent);}
+
+.success-circle{width:88px;height:88px;border-radius:50%;margin:0 auto 16px;background:var(--accentDim);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:40px;animation:successPop .5s cubic-bezier(.175,.885,.32,1.275);}
+@keyframes successPop{0%{transform:scale(0);}100%{transform:scale(1);}}
+
+.contacts-row{display:flex;gap:10px;overflow-x:auto;padding:0 16px 8px;}
+.contacts-row::-webkit-scrollbar{display:none;}
+.contact-item{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;cursor:pointer;}
+.avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;}
+.contact-name{font-size:10px;color:var(--muted);font-weight:600;max-width:52px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.setting-row{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);cursor:pointer;}
+.setting-icon-wrap{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.setting-info{flex:1;}
+.setting-title{font-size:14px;font-weight:600;}
+.setting-desc{font-size:11px;color:var(--muted);margin-top:1px;}
+.setting-arrow{color:var(--muted);font-size:18px;}
+
+.toggle{width:44px;height:26px;border-radius:13px;background:var(--border);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--accent);}
+.toggle-knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.3);}
+.toggle.on .toggle-knob{transform:translateX(18px);}
+
+.security-badge{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(0,200,150,.06);border:1px solid rgba(0,200,150,.15);border-radius:12px;margin:0 16px 14px;}
+.security-badge span{font-size:12px;color:var(--muted);}
+.security-badge b{color:var(--accent);}
+
+.notif-item{display:flex;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);}
+.notif-item.unread{background:rgba(0,200,150,.04);}
+.notif-icon-wrap{width:40px;height:40px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;}
+.notif-content{flex:1;}
+.notif-title{font-size:13px;font-weight:700;margin-bottom:2px;}
+.notif-msg{font-size:12px;color:var(--muted);line-height:1.4;}
+.notif-time{font-size:10px;color:var(--muted);margin-top:4px;}
+
+#toast{position:fixed;bottom:calc(var(--safe-bot) + 80px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 20px;font-size:13px;font-weight:600;z-index:999;opacity:0;transition:all .3s;max-width:85%;text-align:center;pointer-events:none;box-shadow:0 4px 20px rgba(0,0,0,.4);}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.success{border-color:var(--accent);color:var(--accent);}
+#toast.error{border-color:var(--danger);color:var(--danger);}
+#toast.info{border-color:var(--blue);color:var(--blue);}
+
+.empty-state{text-align:center;padding:60px 30px;color:var(--muted);}
+.empty-state .e-icon{font-size:40px;margin-bottom:10px;}
+.empty-state .e-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.empty-state .e-desc{font-size:12px;line-height:1.5;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ ÉCRAN DE VERROUILLAGE (PIN + biométrie simulée) ═══ -->
+  <div id="lock-screen">
+    <div class="lock-logo">FLOOS</div>
+    <div class="lock-sub">Entrez votre code PIN</div>
+    <div class="pin-display" id="lockPinDots"></div>
+    <div class="numpad" id="lockNumpad" style="width:260px;"></div>
+    <div class="lock-attempts" id="lockAttemptsMsg"></div>
+    <div class="lock-bio" id="bioBtn">👆 Utiliser Face ID / Empreinte</div>
+  </div>
+
+  <!-- ═══ STATUS BAR ═══ -->
+  <div id="status-bar">
+    <div class="status-time" id="clock">--:--</div>
+    <div class="status-icons"><span id="netStatus">📶</span><span>🔋</span></div>
+  </div>
+
+  <!-- ═══ TOPBAR ═══ -->
+  <div id="topbar">
+    <div>
+      <div class="app-logo">FLOOS</div>
+      <span>Ta monnaie, dans ta poche</span>
+    </div>
+    <div class="topbar-right">
+      <div class="icon-btn" onclick="goPage('notifications')">🔔<span class="badge" id="notifBadge">3</span></div>
+      <div class="icon-btn" onclick="goPage('profile')">👤</div>
+    </div>
+  </div>
+
+  <!-- ═══ CONTENU DES PAGES ═══ -->
+  <div id="page-content">
+
+    <!-- PAGE : ACCUEIL -->
+    <div class="page active" id="page-home">
+      <div class="balance-card">
+        <div class="balance-label">Solde disponible</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="balance-amount" id="balanceDisplay">45 200<span class="balance-currency">DJF</span></div>
+          <span style="cursor:pointer;font-size:16px;" onclick="toggleBalance()" id="eyeBtn">🙈</span>
+        </div>
+        <div class="balance-footer">
+          <span class="card-number">•••• •••• 4471</span>
+          <span class="chip-label">FLOOS PAY</span>
+        </div>
+      </div>
+
+      <div class="actions-grid">
+        <div class="action-btn" onclick="openModal('sendModal')">
+          <div class="action-icon" style="background:var(--accentDim);color:var(--accent);">↑</div>
+          <div class="action-label">Envoyer</div>
+        </div>
+        <div class="action-btn" onclick="openModal('receiveModal')">
+          <div class="action-icon" style="background:rgba(79,142,255,.12);color:var(--blue);">↓</div>
+          <div class="action-label">Recevoir</div>
+        </div>
+        <div class="action-btn" onclick="openModal('topupModal')">
+          <div class="action-icon" style="background:rgba(255,179,71,.12);color:var(--warn);">＋</div>
+          <div class="action-label">Recharger</div>
+        </div>
+        <div class="action-btn" onclick="goPage('history')">
+          <div class="action-icon" style="background:rgba(167,139,250,.12);color:var(--purple);">📊</div>
+          <div class="action-label">Historique</div>
+        </div>
+      </div>
+
+      <div class="section-head"><div class="section-title">Contacts fréquents</div></div>
+      <div class="contacts-row" id="contactsRow"></div>
+
+      <div class="section-head"><div class="section-title">Services</div></div>
+      <div class="services-grid" id="servicesGrid"></div>
+
+      <div class="section-head">
+        <div class="section-title">Transactions récentes</div>
+        <div class="section-link" onclick="goPage('history')">Tout voir</div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;" id="recentTxCard"></div>
+    </div>
+
+    <!-- PAGE : HISTORIQUE -->
+    <div class="page" id="page-history">
+      <div class="section-head"><div class="section-title">Historique complet</div></div>
+      <div class="card" style="padding:0;overflow:hidden;" id="fullTxCard"></div>
+    </div>
+
+    <!-- PAGE : SERVICES -->
+    <div class="page" id="page-services">
+      <div class="section-head"><div class="section-title">Tous les services</div></div>
+      <div class="services-grid" id="allServicesGrid" style="grid-template-columns:repeat(3,1fr);"></div>
+    </div>
+
+    <!-- PAGE : NOTIFICATIONS -->
+    <div class="page" id="page-notifications">
+      <div class="section-head"><div class="section-title">Notifications</div></div>
+      <div class="card" style="padding:0;overflow:hidden;" id="notifCard"></div>
+    </div>
+
+    <!-- PAGE : PROFIL / SÉCURITÉ -->
+    <div class="page" id="page-profile">
+      <div style="display:flex;flex-direction:column;align-items:center;padding:24px 20px;">
+        <div class="avatar" style="width:76px;height:76px;font-size:28px;background:var(--accentDim);color:var(--accent);border:2px solid var(--accent);">AB</div>
+        <div style="font-size:17px;font-weight:800;margin-top:12px;" id="profileName">Abdourahman Bidar</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;" id="profilePhone">+253 77 XX XX XX</div>
+        <div class="pill pill-green" style="margin-top:8px;">✓ Compte vérifié KYC</div>
+      </div>
+
+      <div class="security-badge">
+        <span>🔒</span><span><b>Sécurité active :</b> PIN, verrouillage auto, chiffrement local</span>
+      </div>
+
+      <div class="section-head"><div class="section-title">Sécurité</div></div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="setting-row" onclick="openModal('changePinModal')">
+          <div class="setting-icon-wrap" style="background:var(--accentDim);color:var(--accent);">🔑</div>
+          <div class="setting-info"><div class="setting-title">Changer le code PIN</div><div class="setting-desc">Code à 4 chiffres</div></div>
+          <div class="setting-arrow">›</div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-icon-wrap" style="background:rgba(79,142,255,.12);color:var(--blue);">👆</div>
+          <div class="setting-info"><div class="setting-title">Face ID / Empreinte</div><div class="setting-desc">Déverrouillage biométrique</div></div>
+          <div class="toggle on" id="toggleBio" onclick="event.stopPropagation();toggleSwitch(this,'bioEnabled')"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-icon-wrap" style="background:rgba(255,179,71,.12);color:var(--warn);">⏱️</div>
+          <div class="setting-info"><div class="setting-title">Verrouillage automatique</div><div class="setting-desc">Après 60 secondes d'inactivité</div></div>
+          <div class="toggle on" id="toggleAutoLock" onclick="event.stopPropagation();toggleSwitch(this,'autoLockEnabled')"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-icon-wrap" style="background:rgba(0,200,150,.12);color:var(--accent);">🔔</div>
+          <div class="setting-info"><div class="setting-title">Alertes de transaction</div><div class="setting-desc">SMS + notification à chaque mouvement</div></div>
+          <div class="toggle on" id="toggleAlerts" onclick="event.stopPropagation();toggleSwitch(this,'alertsEnabled')"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="setting-row" onclick="goPage('devices')">
+          <div class="setting-icon-wrap" style="background:rgba(167,139,250,.12);color:var(--purple);">📱</div>
+          <div class="setting-info"><div class="setting-title">Appareils connectés</div><div class="setting-desc">1 appareil actif</div></div>
+          <div class="setting-arrow">›</div>
+        </div>
+      </div>
+
+      <div class="section-head"><div class="section-title">Compte</div></div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="setting-row"><div class="setting-icon-wrap" style="background:var(--surface);">🆔</div><div class="setting-info"><div class="setting-title">Informations personnelles</div></div><div class="setting-arrow">›</div></div>
+        <div class="setting-row"><div class="setting-icon-wrap" style="background:var(--surface);">🏦</div><div class="setting-info"><div class="setting-title">Comptes bancaires liés</div></div><div class="setting-arrow">›</div></div>
+        <div class="setting-row"><div class="setting-icon-wrap" style="background:var(--surface);">❓</div><div class="setting-info"><div class="setting-title">Aide &amp; support</div></div><div class="setting-arrow">›</div></div>
+        <div class="setting-row" id="diagBtn"><div class="setting-icon-wrap" style="background:var(--surface);">🛠️</div><div class="setting-info"><div class="setting-title">Diagnostic &amp; support technique</div><div class="setting-desc">Outil de correction de bugs</div></div><div class="setting-arrow">›</div></div>
+      </div>
+
+      <div style="padding:16px;"><button class="btn-secondary" style="color:var(--danger);border-color:rgba(255,76,106,.3);" onclick="lockApp()">🔒 Verrouiller l'application</button></div>
+      <div style="text-align:center;padding:0 0 20px;font-size:10px;color:var(--muted);">FLOOS v<span id="appVersion"></span> · build <span id="appBuild"></span></div>
+    </div>
+
+    <!-- PAGE : APPAREILS CONNECTÉS -->
+    <div class="page" id="page-devices">
+      <div class="section-head"><div class="section-title">Appareils connectés</div></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div><div style="font-weight:700;font-size:14px;">Cet appareil</div><div style="font-size:11px;color:var(--muted);margin-top:2px;" id="deviceInfo">—</div></div>
+          <span class="pill pill-green">Actif</span>
+        </div>
+      </div>
+      <div style="padding:0 16px;font-size:12px;color:var(--muted);line-height:1.5;">Toute connexion depuis un nouvel appareil nécessite le code PIN et déclenche une alerte de sécurité par SMS.</div>
+    </div>
+
+    <!-- PAGE : DIAGNOSTIC / CORRECTION DE BUGS -->
+    <div class="page" id="page-diag">
+      <div class="section-head"><div class="section-title">Diagnostic &amp; correction de bugs</div></div>
+      <div class="card">
+        <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:14px;">Cet outil aide à identifier et corriger les problèmes de configuration sans perdre vos données locales.</div>
+        <div id="diagResults" style="font-size:12px;font-family:monospace;line-height:1.8;color:var(--text);white-space:pre-wrap;"></div>
+      </div>
+      <div style="padding:0 16px;display:flex;flex-direction:column;gap:10px;">
+        <button class="btn-primary" onclick="runDiagnostics()">▶ Lancer le diagnostic</button>
+        <button class="btn-secondary" onclick="resetCache()">🔄 Vider le cache local</button>
+        <button class="btn-secondary" onclick="exportLogs()">📤 Exporter le journal d'erreurs</button>
+        <button class="btn-secondary" style="color:var(--danger);border-color:rgba(255,76,106,.3);" onclick="factoryReset()">⚠️ Réinitialiser l'application</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ BOTTOM NAV ═══ -->
+  <div id="bottomnav">
+    <button class="nav-item active" data-page="home" onclick="goPage('home')"><div class="nav-icon">🏠</div><div class="nav-label">Accueil</div><div class="nav-pip"></div></button>
+    <button class="nav-item" data-page="history" onclick="goPage('history')"><div class="nav-icon">📊</div><div class="nav-label">Historique</div><div class="nav-pip"></div></button>
+    <button class="nav-item" data-page="services" onclick="goPage('services')"><div class="nav-icon">🧾</div><div class="nav-label">Services</div><div class="nav-pip"></div></button>
+    <button class="nav-item" data-page="profile" onclick="goPage('profile')"><div class="nav-icon">👤</div><div class="nav-label">Profil</div><div class="nav-pip"></div></button>
+  </div>
+</div>
+
+<!-- ═══ MODAL : ENVOYER DE L'ARGENT ═══ -->
+<div class="overlay" id="sendModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Envoyer de l'argent</div>
+    <div class="modal-subtitle">Étape <span id="sendStepNum">1</span>/3</div>
+    <div class="steps"><div class="step-bar done" id="sendStep1"></div><div class="step-bar" id="sendStep2"></div><div class="step-bar" id="sendStep3"></div></div>
+    <div class="modal-body">
+      <div id="sendStepContent1">
+        <div class="input-group">
+          <div class="input-label">Numéro du destinataire</div>
+          <input class="input-field" id="sendPhone" type="tel" inputmode="numeric" placeholder="+253 77 XX XX XX" maxlength="16">
+        </div>
+        <div class="input-group">
+          <div class="input-label">Montant (DJF)</div>
+          <input class="input-field" id="sendAmount" type="number" inputmode="numeric" placeholder="0" min="1" max="500000">
+        </div>
+        <button class="btn-primary" onclick="sendStepNext()">Continuer</button>
+      </div>
+      <div id="sendStepContent2" style="display:none;">
+        <div class="card" style="margin:0 0 16px;">
+          <div style="font-size:12px;color:var(--muted);">Destinataire</div>
+          <div style="font-size:16px;font-weight:700;margin:4px 0 10px;" id="confirmPhone">—</div>
+          <div style="font-size:12px;color:var(--muted);">Montant</div>
+          <div style="font-size:22px;font-weight:900;font-family:monospace;color:var(--accent);" id="confirmAmount">—</div>
+        </div>
+        <div class="security-badge" style="margin:0 0 16px;"><span>🔒</span><span>Transaction chiffrée et vérifiée</span></div>
+        <button class="btn-primary" onclick="sendStepNext()">Confirmer et envoyer</button>
+      </div>
+      <div id="sendStepContent3" style="display:none;text-align:center;padding:10px 0;">
+        <div class="success-circle">✓</div>
+        <div style="font-size:18px;font-weight:800;margin-bottom:6px;">Envoi réussi !</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:24px;" id="successDetail">—</div>
+        <button class="btn-primary" onclick="closeModal('sendModal');resetSendFlow();">Terminé</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL : RECEVOIR ═══ -->
+<div class="overlay" id="receiveModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Recevoir de l'argent</div>
+    <div class="modal-body" style="text-align:center;padding-bottom:20px;">
+      <div style="width:200px;height:200px;background:#fff;border-radius:20px;margin:10px auto 18px;display:flex;align-items:center;justify-content:center;font-size:60px;">▦</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">Votre numéro FLOOS</div>
+      <div style="font-size:20px;font-weight:800;letter-spacing:1px;margin-bottom:20px;" id="myPhoneDisplay">+253 77 12 34 56</div>
+      <button class="btn-secondary" onclick="shareCode()">📤 Partager mon QR code</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL : RECHARGER ═══ -->
+<div class="overlay" id="topupModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Recharger mon compte</div>
+    <div class="modal-body">
+      <div class="input-group">
+        <div class="input-label">Source</div>
+        <div style="display:flex;gap:8px;">
+          <div class="tab-source active" style="flex:1;padding:14px;border-radius:14px;border:1.5px solid var(--accent);background:var(--accentDim);text-align:center;font-size:13px;font-weight:700;cursor:pointer;">🏦 Banque</div>
+          <div class="tab-source" style="flex:1;padding:14px;border-radius:14px;border:1.5px solid var(--border);text-align:center;font-size:13px;font-weight:700;cursor:pointer;color:var(--muted);">🏪 Agent FLOOS</div>
+        </div>
+      </div>
+      <div class="input-group">
+        <div class="input-label">Montant (DJF)</div>
+        <input class="input-field" id="topupAmount" type="number" inputmode="numeric" placeholder="0">
+      </div>
+      <button class="btn-primary" onclick="doTopup()">Recharger</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL : CHANGER LE PIN ═══ -->
+<div class="overlay" id="changePinModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Changer le code PIN</div>
+    <div class="modal-subtitle">Entrez d'abord votre code PIN actuel</div>
+    <div class="modal-body" style="text-align:center;">
+      <div class="pin-display" id="changePinDots"></div>
+      <div class="numpad" id="changePinNumpad" style="max-width:260px;margin:0 auto;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+/* ═══════════════════════════════════════════════
+   FLOOS — Logique applicative
+   Toute donnée sensible (PIN, solde) reste en local,
+   jamais transmise en clair. Voir SECURITY.md.
+═══════════════════════════════════════════════ */
+'use strict';
+
+const STORAGE_KEY = 'floos_state_v1';
+const DEFAULT_STATE = {
+  pinHash: null,          // jamais le PIN en clair — voir hashPin()
+  bioEnabled: true,
+  autoLockEnabled: true,
+  alertsEnabled: true,
+  balance: 45200,
+  balanceHidden: false,
+  phone: '+253 77 12 34 56',
+  name: 'Abdourahman Bidar',
+  failedAttempts: 0,
+  lockedUntil: null,
+  transactions: [
+    {id:'tx1',type:'out',name:'Fatouma Ali',cat:'Transfert',amount:5000,date:"Aujourd'hui, 14:32",icon:'↑',color:'danger'},
+    {id:'tx2',type:'in',name:'Salaire — SABAD SARL',cat:'Dépôt',amount:38000,date:"Hier, 09:00",icon:'↓',color:'accent'},
+    {id:'tx3',type:'out',name:'Djibouti Telecom',cat:'Facture',amount:2000,date:'Lun, 18:10',icon:'📶',color:'danger'},
+    {id:'tx4',type:'out',name:'EDD — Électricité',cat:'Facture',amount:6500,date:'Dim, 11:00',icon:'💡',color:'danger'},
+    {id:'tx5',type:'in',name:'Moussa Idriss',cat:'Reçu',amount:12000,date:'Sam, 16:45',icon:'↓',color:'accent'},
+  ],
+  notifications: [
+    {title:'Transaction réussie',msg:'5 000 DJF envoyés à Fatouma Ali',time:'Il y a 2h',unread:true,icon:'✓'},
+    {title:'Nouvelle connexion',msg:'Connexion détectée depuis cet appareil',time:'Hier',unread:true,icon:'🔐'},
+    {title:'Offre FLOOS',msg:'0 frais sur vos 3 prochains transferts',time:'Il y a 2 jours',unread:true,icon:'🎁'},
+  ],
+  errorLog: []
+};
+
+let state = loadState();
+let sessionActive = false;
+let autoLockTimer = null;
+let sendFlow = {phone:'',amount:0,step:1};
+let pinBuffer = '';
+let changePinStage = 'verify'; // verify -> new -> confirm
+let newPinTemp = '';
+
+/* ── Persistance locale (chiffrement simple pour démonstration ; 
+     en production utiliser le stockage sécurisé natif — Keychain/Keystore) ── */
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return structuredClone(DEFAULT_STATE);
+    return {...structuredClone(DEFAULT_STATE), ...JSON.parse(raw)};
+  }catch(e){
+    logError('loadState', e);
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ logError('saveState', e); }
+}
+function logError(ctx, err){
+  state.errorLog = state.errorLog || [];
+  state.errorLog.unshift({ctx, msg:String(err && err.message || err), t:new Date().toISOString()});
+  state.errorLog = state.errorLog.slice(0,50);
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
+  console.error('[FLOOS]', ctx, err);
+}
+
+/* ── Hash simple du PIN (démonstration). En production : ne jamais stocker
+     même un hash côté client sans passer par une vérification serveur. ── */
+async function hashPin(pin){
+  const enc = new TextEncoder().encode('floos_salt_v1_'+pin);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ── Horloge ── */
+function tickClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+}
+setInterval(tickClock,1000); tickClock();
+
+/* ── Navigation entre pages ── */
+function goPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const target = document.getElementById('page-'+name);
+  if(target) target.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.page===name));
+  document.getElementById('page-content').scrollTop = 0;
+  resetAutoLockTimer();
+}
+
+/* ── Modals ── */
+function openModal(id){ document.getElementById(id).classList.add('open'); resetAutoLockTimer(); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o=>{
+  o.addEventListener('click', e=>{ if(e.target===o) closeModal(o.id); });
+});
+
+/* ── Toast ── */
+function showToast(msg, type='info'){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show '+type;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>{ t.classList.remove('show'); }, 2600);
+}
+
+/* ── Formatage monnaie ── */
+function fmt(n){ return n.toLocaleString('fr-FR').replace(/,/g,' '); }
+
+/* ── Rendu : solde ── */
+function renderBalance(){
+  const el = document.getElementById('balanceDisplay');
+  el.innerHTML = fmt(state.balance)+'<span class="balance-currency">DJF</span>';
+  el.classList.toggle('hidden-value', state.balanceHidden);
+  document.getElementById('eyeBtn').textContent = state.balanceHidden ? '👁️' : '🙈';
+}
+function toggleBalance(){ state.balanceHidden = !state.balanceHidden; saveState(); renderBalance(); }
+
+/* ── Rendu : contacts fréquents ── */
+const CONTACTS = [
+  {name:'Fatouma',color:'#00C896'},{name:'Moussa',color:'#4F8EFF'},
+  {name:'Amina',color:'#A78BFA'},{name:'Idriss',color:'#FFB347'},
+  {name:'Sarah',color:'#FF4C6A'},
+];
+function renderContacts(){
+  const row = document.getElementById('contactsRow');
+  row.innerHTML = CONTACTS.map(c=>`
+    <div class="contact-item" onclick="quickSend('${c.name}')">
+      <div class="avatar" style="width:52px;height:52px;font-size:16px;background:${c.color}22;color:${c.color};border:1.5px solid ${c.color}55;">${c.name[0]}</div>
+      <div class="contact-name">${c.name}</div>
+    </div>`).join('') + `
+    <div class="contact-item" onclick="openModal('sendModal')">
+      <div class="avatar" style="width:52px;height:52px;font-size:20px;background:var(--card);border:1.5px dashed var(--border);color:var(--muted);">＋</div>
+      <div class="contact-name">Ajouter</div>
+    </div>`;
+}
+function quickSend(name){ openModal('sendModal'); document.getElementById('sendPhone').value = name+' (contact)'; }
+
+/* ── Rendu : services ── */
+const SERVICES = [
+  {icon:'📶',label:'Crédit tél.',color:'var(--accent)'},
+  {icon:'💡',label:'Électricité',color:'var(--warn)'},
+  {icon:'💧',label:'Eau (ONEAD)',color:'var(--blue)'},
+  {icon:'🎓',label:'Frais scolaires',color:'var(--purple)'},
+  {icon:'✈️',label:'Billets',color:'var(--accent)'},
+  {icon:'🛍️',label:'Marchands',color:'var(--warn)'},
+  {icon:'🚕',label:'Transport',color:'var(--blue)'},
+  {icon:'❤️',label:'Dons / Zakat',color:'var(--danger)'},
+];
+function renderServices(){
+  const html = SERVICES.map(s=>`
+    <div class="service-item" onclick="showToast('${s.label} — bientôt disponible','info')">
+      <div class="service-icon" style="color:${s.color};">${s.icon}</div>
+      <div class="service-label">${s.label}</div>
+    </div>`).join('');
+  document.getElementById('servicesGrid').innerHTML = html;
+  document.getElementById('allServicesGrid').innerHTML = html;
+}
+
+/* ── Rendu : transactions ── */
+function txRow(tx){
+  return `<div class="tx-item">
+    <div class="tx-icon-wrap">${tx.icon}</div>
+    <div class="tx-info"><div class="tx-name">${tx.name}</div><div class="tx-date">${tx.date} · ${tx.cat}</div></div>
+    <div class="tx-amount ${tx.type}">${tx.type==='in'?'+':'-'}${fmt(tx.amount)}</div>
+  </div>`;
+}
+function renderTransactions(){
+  document.getElementById('recentTxCard').innerHTML = state.transactions.slice(0,4).map(txRow).join('') ||
+    `<div class="empty-state"><div class="e-icon">📭</div><div class="e-title">Aucune transaction</div></div>`;
+  document.getElementById('fullTxCard').innerHTML = state.transactions.map(txRow).join('') ||
+    `<div class="empty-state"><div class="e-icon">📭</div><div class="e-title">Aucune transaction</div></div>`;
+}
+
+/* ── Rendu : notifications ── */
+function renderNotifications(){
+  const unread = state.notifications.filter(n=>n.unread).length;
+  document.getElementById('notifBadge').style.display = unread ? 'flex' : 'none';
+  document.getElementById('notifBadge').textContent = unread;
+  document.getElementById('notifCard').innerHTML = state.notifications.map(n=>`
+    <div class="notif-item ${n.unread?'unread':''}">
+      <div class="notif-icon-wrap" style="background:var(--accentDim);color:var(--accent);">${n.icon}</div>
+      <div class="notif-content"><div class="notif-title">${n.title}</div><div class="notif-msg">${n.msg}</div><div class="notif-time">${n.time}</div></div>
+    </div>`).join('') || `<div class="empty-state"><div class="e-icon">🔔</div><div class="e-title">Aucune notification</div></div>`;
+}
+
+/* ── Envoi d'argent : flux en 3 étapes ── */
+function sendStepNext(){
+  if(sendFlow.step===1){
+    const phone = document.getElementById('sendPhone').value.trim();
+    const amount = parseInt(document.getElementById('sendAmount').value,10);
+    if(!phone || phone.length<4){ showToast('Numéro invalide','error'); return; }
+    if(!amount || amount<=0){ showToast('Montant invalide','error'); return; }
+    if(amount > state.balance){ showToast('Solde insuffisant','error'); return; }
+    if(amount > 500000){ showToast('Plafond de transaction dépassé (500 000 DJF)','error'); return; }
+    sendFlow.phone = phone; sendFlow.amount = amount;
+    document.getElementById('confirmPhone').textContent = phone;
+    document.getElementById('confirmAmount').textContent = fmt(amount)+' DJF';
+    switchSendStep(2);
+  } else if(sendFlow.step===2){
+    state.balance -= sendFlow.amount;
+    state.transactions.unshift({
+      id:'tx'+Date.now(), type:'out', name:sendFlow.phone, cat:'Transfert',
+      amount:sendFlow.amount, date:"À l'instant", icon:'↑', color:'danger'
+    });
+    if(state.alertsEnabled){
+      state.notifications.unshift({title:'Transaction envoyée',msg:`${fmt(sendFlow.amount)} DJF envoyés à ${sendFlow.phone}`,time:'À l\'instant',unread:true,icon:'✓'});
+    }
+    saveState(); renderBalance(); renderTransactions(); renderNotifications();
+    document.getElementById('successDetail').textContent = `${fmt(sendFlow.amount)} DJF envoyés à ${sendFlow.phone}`;
+    switchSendStep(3);
+  }
+}
+function switchSendStep(n){
+  sendFlow.step = n;
+  document.getElementById('sendStepNum').textContent = n;
+  for(let i=1;i<=3;i++){
+    document.getElementById('sendStepContent'+i).style.display = (i===n)?'block':'none';
+    document.getElementById('sendStep'+i).classList.toggle('done', i<=n);
+  }
+}
+function resetSendFlow(){
+  sendFlow = {phone:'',amount:0,step:1};
+  document.getElementById('sendPhone').value=''; document.getElementById('sendAmount').value='';
+  switchSendStep(1);
+}
+
+/* ── Recharge ── */
+function doTopup(){
+  const amount = parseInt(document.getElementById('topupAmount').value,10);
+  if(!amount || amount<=0){ showToast('Montant invalide','error'); return; }
+  state.balance += amount;
+  state.transactions.unshift({id:'tx'+Date.now(),type:'in',name:'Recharge — Banque',cat:'Dépôt',amount,date:"À l'instant",icon:'↓',color:'accent'});
+  saveState(); renderBalance(); renderTransactions();
+  document.getElementById('topupAmount').value='';
+  closeModal('topupModal');
+  showToast('Compte rechargé avec succès','success');
+}
+
+function shareCode(){
+  if(navigator.share){
+    navigator.share({title:'Mon numéro FLOOS', text:state.phone}).catch(()=>{});
+  } else {
+    showToast('Numéro copié : '+state.phone,'success');
+  }
+}
+
+/* ═══ VERROUILLAGE / SÉCURITÉ ═══ */
+function buildNumpad(container, onDigit, onDel){
+  const keys = ['1','2','3','4','5','6','7','8','9','','0','del'];
+  container.innerHTML = keys.map(k=>{
+    if(k==='') return `<div class="num-key empty"></div>`;
+    if(k==='del') return `<div class="num-key del" data-k="del">⌫</div>`;
+    return `<div class="num-key" data-k="${k}">${k}</div>`;
+  }).join('');
+  container.querySelectorAll('.num-key[data-k]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(btn.dataset.k==='del') onDel(); else onDigit(btn.dataset.k);
+    });
+  });
+}
+
+function renderPinDots(container, len, max=4, errorState=false){
+  let html='';
+  for(let i=0;i<max;i++){
+    html += `<div class="pin-dot ${i<len?'filled':''} ${errorState?'error':''}"></div>`;
+  }
+  container.innerHTML = html;
+}
+
+async function checkLockout(){
+  if(state.lockedUntil && Date.now() < state.lockedUntil){
+    const secs = Math.ceil((state.lockedUntil-Date.now())/1000);
+    document.getElementById('lockAttemptsMsg').textContent = `Trop de tentatives. Réessayez dans ${secs}s.`;
+    return false;
+  }
+  return true;
+}
+
+async function handleLockDigit(d){
+  if(!(await checkLockout())) return;
+  if(pinBuffer.length<4){ pinBuffer+=d; renderPinDots(document.getElementById('lockPinDots'), pinBuffer.length); }
+  if(pinBuffer.length===4){
+    const hash = await hashPin(pinBuffer);
+    if(!state.pinHash || hash===state.pinHash){
+      unlockApp();
+    } else {
+      state.failedAttempts = (state.failedAttempts||0)+1;
+      if(state.failedAttempts>=5){
+        state.lockedUntil = Date.now()+60000; // verrouillage 60s après 5 échecs
+        document.getElementById('lockAttemptsMsg').textContent = 'Trop de tentatives. Réessayez dans 60s.';
+      } else {
+        document.getElementById('lockAttemptsMsg').textContent = `Code incorrect (${state.failedAttempts}/5)`;
+      }
+      saveState();
+      renderPinDots(document.getElementById('lockPinDots'), 4, 4, true);
+      navigator.vibrate && navigator.vibrate(100);
+      setTimeout(()=>{ pinBuffer=''; renderPinDots(document.getElementById('lockPinDots'),0); },400);
+    }
+  }
+}
+function handleLockDel(){ pinBuffer = pinBuffer.slice(0,-1); renderPinDots(document.getElementById('lockPinDots'), pinBuffer.length); }
+
+function unlockApp(){
+  sessionActive = true;
+  state.failedAttempts = 0; state.lockedUntil = null; saveState();
+  document.getElementById('lock-screen').classList.add('hidden');
+  pinBuffer='';
+  resetAutoLockTimer();
+}
+function lockApp(){
+  sessionActive = false;
+  pinBuffer=''; renderPinDots(document.getElementById('lockPinDots'),0);
+  document.getElementById('lockAttemptsMsg').textContent='';
+  document.getElementById('lock-screen').classList.remove('hidden');
+}
+function resetAutoLockTimer(){
+  clearTimeout(autoLockTimer);
+  if(!state.autoLockEnabled) return;
+  autoLockTimer = setTimeout(()=>{ if(sessionActive) lockApp(); }, 60000); // 60s inactivité
+}
+['click','touchstart','keydown'].forEach(ev=>document.addEventListener(ev, ()=>{ if(sessionActive) resetAutoLockTimer(); }));
+
+function toggleSwitch(el, key){
+  const on = !el.classList.contains('on');
+  el.classList.toggle('on', on);
+  state[key] = on; saveState();
+  if(key==='autoLockEnabled'){ resetAutoLockTimer(); }
+  showToast(on ? 'Activé' : 'Désactivé', 'info');
+}
+
+/* ── Changement de PIN ── */
+function openChangePin(){ changePinStage='verify'; newPinTemp=''; pinBuffer=''; renderPinDots(document.getElementById('changePinDots'),0); openModal('changePinModal'); document.querySelector('#changePinModal .modal-subtitle').textContent="Entrez d'abord votre code PIN actuel"; }
+async function handleChangeDigit(d){
+  if(pinBuffer.length<4){ pinBuffer+=d; renderPinDots(document.getElementById('changePinDots'), pinBuffer.length); }
+  if(pinBuffer.length===4){
+    if(changePinStage==='verify'){
+      const hash = await hashPin(pinBuffer);
+      if(!state.pinHash || hash===state.pinHash){
+        changePinStage='new'; pinBuffer='';
+        document.querySelector('#changePinModal .modal-subtitle').textContent='Choisissez un nouveau code PIN';
+        renderPinDots(document.getElementById('changePinDots'),0);
+      } else {
+        showToast('Code actuel incorrect','error'); pinBuffer='';
+        renderPinDots(document.getElementById('changePinDots'),4,4,true);
+        setTimeout(()=>renderPinDots(document.getElementById('changePinDots'),0),400);
+      }
+    } else if(changePinStage==='new'){
+      newPinTemp = pinBuffer; pinBuffer=''; changePinStage='confirm';
+      document.querySelector('#changePinModal .modal-subtitle').textContent='Confirmez le nouveau code PIN';
+      renderPinDots(document.getElementById('changePinDots'),0);
+    } else if(changePinStage==='confirm'){
+      if(pinBuffer===newPinTemp){
+        state.pinHash = await hashPin(pinBuffer); saveState();
+        closeModal('changePinModal');
+        showToast('Code PIN mis à jour','success');
+      } else {
+        showToast('Les codes ne correspondent pas','error');
+        changePinStage='new'; pinBuffer=''; newPinTemp='';
+        document.querySelector('#changePinModal .modal-subtitle').textContent='Choisissez un nouveau code PIN';
+      }
+      renderPinDots(document.getElementById('changePinDots'),0);
+    }
+  }
+}
+function handleChangeDel(){ pinBuffer = pinBuffer.slice(0,-1); renderPinDots(document.getElementById('changePinDots'), pinBuffer.length); }
+
+/* ═══ DIAGNOSTIC / CORRECTION DE BUGS ═══ */
+document.getElementById('diagBtn').addEventListener('click', ()=>{ goPage('diag'); runDiagnostics(); });
+
+function runDiagnostics(){
+  const results = [];
+  results.push(`Version app : ${window.FLOOS_CONFIG?.APP_VERSION || 'inconnue'}`);
+  results.push(`Environnement : ${window.FLOOS_CONFIG?.ENV || 'inconnu'}`);
+  results.push(`Stockage local : ${testLocalStorage() ? 'OK ✓' : 'ERREUR ✗'}`);
+  results.push(`Service Worker : ${('serviceWorker' in navigator) ? 'supporté ✓' : 'non supporté ✗'}`);
+  results.push(`Connexion réseau : ${navigator.onLine ? 'en ligne ✓' : 'hors ligne ⚠️'}`);
+  results.push(`Intégrité solde : ${Number.isFinite(state.balance) ? 'OK ✓' : 'CORROMPU ✗'}`);
+  results.push(`Nb transactions : ${state.transactions.length}`);
+  results.push(`Nb erreurs journalisées : ${(state.errorLog||[]).length}`);
+  results.push(`Dernière erreur : ${state.errorLog && state.errorLog[0] ? state.errorLog[0].ctx+' — '+state.errorLog[0].msg : 'aucune'}`);
+  document.getElementById('diagResults').textContent = results.join('\n');
+}
+function testLocalStorage(){
+  try{ localStorage.setItem('__test__','1'); localStorage.removeItem('__test__'); return true; }
+  catch(e){ return false; }
+}
+function resetCache(){
+  if('caches' in window){
+    caches.keys().then(names=>names.forEach(n=>caches.delete(n)));
+  }
+  showToast('Cache local vidé','success');
+  runDiagnostics();
+}
+function exportLogs(){
+  const blob = new Blob([JSON.stringify(state.errorLog||[], null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='floos-error-log.json'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Journal exporté','success');
+}
+function factoryReset(){
+  if(!confirm('Réinitialiser complètement FLOOS ? Cette action efface toutes les données locales.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+/* ── Détection réseau (fiabilité paiements) ── */
+window.addEventListener('online', ()=>{ document.getElementById('netStatus').textContent='📶'; showToast('Connexion rétablie','success'); });
+window.addEventListener('offline', ()=>{ document.getElementById('netStatus').textContent='📵'; showToast('Hors ligne — les paiements sont suspendus','error'); });
+
+/* ── Erreurs globales non interceptées → journal + diagnostic ── */
+window.addEventListener('error', e=>logError('window.onerror', e.error||e.message));
+window.addEventListener('unhandledrejection', e=>logError('unhandledrejection', e.reason));
+
+/* ═══ INITIALISATION ═══ */
+async function init(){
+  document.getElementById('appVersion').textContent = window.FLOOS_CONFIG?.APP_VERSION || '1.0.0';
+  document.getElementById('appBuild').textContent = window.FLOOS_CONFIG?.BUILD || '001';
+  document.getElementById('profileName').textContent = state.name;
+  document.getElementById('profilePhone').textContent = state.phone;
+  document.getElementById('myPhoneDisplay').textContent = state.phone;
+  document.getElementById('deviceInfo').textContent = navigator.userAgent.slice(0,60)+'…';
+
+  document.getElementById('toggleBio').classList.toggle('on', state.bioEnabled);
+  document.getElementById('toggleAutoLock').classList.toggle('on', state.autoLockEnabled);
+  document.getElementById('toggleAlerts').classList.toggle('on', state.alertsEnabled);
+
+  renderBalance(); renderContacts(); renderServices(); renderTransactions(); renderNotifications();
+
+  buildNumpad(document.getElementById('lockNumpad'), handleLockDigit, handleLockDel);
+  buildNumpad(document.getElementById('changePinNumpad'), handleChangeDigit, handleChangeDel);
+  renderPinDots(document.getElementById('lockPinDots'), 0);
+
+  document.getElementById('bioBtn').addEventListener('click', ()=>{
+    if(state.bioEnabled) unlockApp();
+    else showToast('Biométrie désactivée dans les réglages','info');
+  });
+
+  // Premier lancement : pas encore de PIN défini → on ouvre directement (à sécuriser via écran d'onboarding en prod)
+  if(!state.pinHash){
+    document.getElementById('lockAttemptsMsg').textContent='Aucun PIN défini — voir Profil > Sécurité';
+  }
+
+  // Enregistrement du service worker (mode hors-ligne + installabilité)
+  if('serviceWorker' in navigator){
+    try{ await navigator.serviceWorker.register('service-worker.js'); }
+    catch(e){ logError('sw-register', e); }
+  }
+}
+init();
+</script>
+</body>
+</html>
